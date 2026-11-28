@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кладовая №2 — 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         margin: 0; background: #f4f5f7; color: #1f2328; }
+  header { padding: 22px 28px 10px; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { color: #6b7280; font-size: 13px; }
+  .wrap { display: grid; grid-template-columns: 1fr 300px; gap: 18px;
+          padding: 0 28px 28px; align-items: start; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  #view { height: 640px; background: #fff; border: 1px solid #e3e6ea;
+          border-radius: 10px; overflow: hidden; position: relative; }
+  .panel { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px;
+           padding: 16px; font-size: 13px; }
+  .panel h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase;
+              letter-spacing: 0.06em; color: #6b7280; font-weight: 600; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: #6b7280; }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .legend { margin-top: 16px; display: grid; gap: 7px; }
+  .li { display: flex; align-items: center; gap: 9px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; flex: none;
+        border: 1px solid rgba(0,0,0,.12); }
+  .notes { margin: 16px 0 0; padding-left: 18px; color: #4b5563; font-size: 12px;
+           line-height: 1.55; }
+  .notes li { margin-bottom: 5px; }
+  .hint { position: absolute; left: 12px; bottom: 12px; background: rgba(255,255,255,.92);
+          border: 1px solid #e3e6ea; border-radius: 7px; padding: 7px 11px;
+          font-size: 11.5px; color: #6b7280; }
+  .warn { margin-top: 14px; padding: 9px 11px; border-radius: 7px;
+          background: #fff8e6; border: 1px solid #f0dca6; color: #7a5c14;
+          font-size: 12px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Кладовая №2 — 3D</h1>
+  <div class="sub">2830 × 1140 × 2460 мм · площадь 3,23 м²</div>
+</header>
+<div class="wrap">
+  <div id="view"><div class="hint">ЛКМ — вращение · ПКМ — сдвиг · колесо — масштаб</div></div>
+  <div class="panel">
+    <h2>Параметры</h2>
+    <dl id="spec"></dl>
+    <h2 style="margin-top:18px">Обозначения</h2>
+    <div class="legend" id="legend"></div>
+    <ul class="notes" id="notes"></ul>
+  </div>
+</div>
+<script>
+const DATA = {"id": "kladovaya-2", "length": 2830.0, "width": 1140.0, "height": 2460.0, "walls": [{"wall": "front", "segments": [[[0.0, 0.0], [0.0, 50.0]], [[0.0, 772.0], [0.0, 1140.0]]]}, {"wall": "back", "segments": [[[2830.0, 0.0], [2830.0, 1140.0]]]}, {"wall": "left", "segments": [[[0.0, 0.0], [2830.0, 0.0]]]}, {"wall": "right", "segments": [[[0.0, 1140.0], [2830.0, 1140.0]]]}], "door": {"hinge": [0.0, 50.0], "leaf_end": [-800.0, 50.0]}, "skirting": [[[0.0, 0.0], [0.0, 50.0]], [[0.0, 772.0], [0.0, 1140.0]], [[2830.0, 0.0], [2830.0, 1140.0]], [[0.0, 0.0], [2830.0, 0.0]], [[0.0, 1140.0], [2830.0, 1140.0]]], "skirting_height": 90, "pipe": {"p1": [2760.0, 0.0], "p2": [2830.0, 1140.0], "height": 140, "thickness": 70}, "holes": [{"p1": [2730.0, 0.0], "p2": [2830.0, 0.0], "height": 275}, {"p1": [2730.0, 1140.0], "p2": [2830.0, 1140.0], "height": 275}], "socket": {"p1": [192.0, 1140.0], "p2": [346.0, 1140.0], "z0": 1762, "z1": 1836}, "decor": [{"p1": [0.0, 0.0], "p2": [2830.0, 0.0]}], "boxes": [], "spec": [["Длина", "2830 мм"], ["Ширина", "1140 мм"], ["Высота", "2460 мм"], ["Площадь", "3,23 м²"], ["Объём", "7,94 м³"], ["Стены", "140 мм"], ["Проём", "722 мм"], ["Проход", "620 мм"], ["Открывание", "наружу"], ["Розетки", "H 1762 мм"], ["Труба", "140×70 мм"], ["Потолок факт", "2466–2470 мм"]], "legend": [["#c9d8e8", "Стены"], ["#8b5a2b", "Дверь"], ["#bdbdbd", "Плинтус"], ["#c0392b", "Труба"], ["#2c3e50", "Отверстия под трубу"], ["#e0b020", "Блок розеток"], ["#c8a2c8", "Декор (навеска запрещена)"]], "notes": ["Площадь по габаритам: 2830 × 1140 = 3.23 м² (в задании ≈3 м²)", "Проектная высота 2460; фактическая 2466–2470", "На левую стену (декор) ничего нельзя навешивать", "Труба идёт по полу вдоль дальней стены (140 × 70), по бокам — прорубленные отверстия 275 × 100", "Блок розеток на правой стене, 192 мм от фронтальной стены", "Плинтус 12 × 90 по низу стен", "Дверь: проём 722, коробка 30 у левого откоса, глубина коробки 100, открывание наружу, чистый проход 620"], "warning": "Проём 722 мм меньше габарита 800 мм — 800 показано как радиус открывания. Требует сверки с замером."};
+
+const view = document.getElementById('view');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf7f8fa);
+
+const W = DATA.length, D = DATA.width, H = DATA.height;
+
+const camera = new THREE.PerspectiveCamera(48, view.clientWidth / view.clientHeight, 1, 200000);
+const diag = Math.sqrt(W*W + D*D + H*H);
+camera.position.set(W * 1.25, H * 1.15, D * 3.2 + diag * 0.45);
+camera.lookAt(W * 0.45, H * 0.45, D * 0.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(view.clientWidth, view.clientHeight);
+view.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(W * 0.45, H * 0.45, D * 0.5);
+controls.update();
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+const d1 = new THREE.DirectionalLight(0xffffff, 0.62);
+d1.position.set(W * 0.4, H * 2.2, D * 1.6);
+scene.add(d1);
+const d2 = new THREE.DirectionalLight(0xffffff, 0.3);
+d2.position.set(-W * 0.6, H * 0.8, -D * 1.4);
+scene.add(d2);
+
+// Оси three.js: x = длина, y = высота, z = ширина (как в модели, но y/z местами)
+function mat(color, opacity) {
+  return new THREE.MeshLambertMaterial({
+    color: new THREE.Color(color), transparent: true,
+    opacity: opacity === undefined ? 1 : opacity,
+    side: THREE.DoubleSide, depthWrite: opacity === undefined || opacity >= 0.95
+  });
+}
+function box(x, z, y, w, d, h, material) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(g, material);
+  m.position.set(x + w/2, y + h/2, z + d/2);
+  scene.add(m);
+  return m;
+}
+// плоская панель в плоскости стены
+function panel(p1, p2, z0, z1, material) {
+  const g = new THREE.BufferGeometry();
+  const v = new Float32Array([
+    p1[0], z0, p1[1],
+    p2[0], z0, p2[1],
+    p2[0], z1, p2[1],
+    p1[0], z0, p1[1],
+    p2[0], z1, p2[1],
+    p1[0], z1, p1[1],
+  ]);
+  g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, material);
+  scene.add(m);
+  return m;
+}
+
+const M = {
+  floor:   mat(0xdadde1, 0.85),
+  ceiling: mat(0xffffff, 0.16),
+  wall:    mat(0xc9d8e8, 0.22),
+  door:    mat(0x8b5a2b, 0.45),
+  pipe:    mat(0xc0392b, 0.7),
+  hole:    mat(0x2c3e50, 0.55),
+  socket:  mat(0xe0b020, 0.92),
+  skirting:mat(0xbdbdbd, 0.85),
+  decor:   mat(0xc8a2c8, 0.18),
+  box:     mat(0xa8a8a8, 0.4),
+};
+
+// пол и потолок
+box(0, 0, -1, W, D, 1, M.floor);
+box(0, 0, H, W, D, 1, M.ceiling);
+
+// стены (с учётом проёма)
+DATA.walls.forEach(w => {
+  w.segments.forEach(seg => {
+    panel(seg[0], seg[1], 0, H, M.wall);
+  });
+});
+
+// дверное полотно (открытое)
+if (DATA.door) {
+  const d = DATA.door;
+  panel(d.hinge, d.leaf_end, 0, H, M.door);
+  const eg = new THREE.BufferGeometry();
+  eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+    d.hinge[0], 0, d.hinge[1], d.hinge[0], H, d.hinge[1],
+    d.leaf_end[0], 0, d.leaf_end[1], d.leaf_end[0], H, d.leaf_end[1],
+  ]), 3));
+  scene.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x5d3a1a })));
+}
+
+// плинтус
+DATA.skirting.forEach(s => {
+  panel(s[0], s[1], 0, DATA.skirting_height, M.skirting);
+});
+
+// труба
+if (DATA.pipe) {
+  const p = DATA.pipe;
+  const g = new THREE.BoxGeometry(
+    Math.abs(p.p2[0] - p.p1[0]) || p.thickness,
+    p.height,
+    Math.abs(p.p2[1] - p.p1[1]) || p.thickness
+  );
+  const m = new THREE.Mesh(g, M.pipe);
+  m.position.set((p.p1[0] + p.p2[0]) / 2, p.height / 2, (p.p1[1] + p.p2[1]) / 2);
+  scene.add(m);
+}
+
+// отверстия под трубу
+DATA.holes.forEach(h => panel(h.p1, h.p2, 0, h.height, M.hole));
+
+// блок розеток
+if (DATA.socket) {
+  const s = DATA.socket;
+  panel(s.p1, s.p2, s.z0, s.z1, M.socket);
+}
+
+// декор
+DATA.decor.forEach(d => panel(d.p1, d.p2, 0, H, M.decor));
+
+// короба/мебель
+DATA.boxes.forEach(b => {
+  box(b.x, b.y, 0, b.length, b.width, b.height, mat(b.color, 0.4));
+});
+
+// ---- панель параметров ----
+const spec = document.getElementById('spec');
+DATA.spec.forEach(([k, v]) => {
+  const dt = document.createElement('dt'); dt.textContent = k;
+  const dd = document.createElement('dd'); dd.textContent = v;
+  spec.append(dt, dd);
+});
+
+const legend = document.getElementById('legend');
+DATA.legend.forEach(([color, label]) => {
+  const row = document.createElement('div'); row.className = 'li';
+  const sw = document.createElement('span'); sw.className = 'sw';
+  sw.style.background = color;
+  const tx = document.createElement('span'); tx.textContent = label;
+  row.append(sw, tx); legend.appendChild(row);
+});
+
+const notes = document.getElementById('notes');
+DATA.notes.forEach(n => {
+  const li = document.createElement('li'); li.textContent = n; notes.appendChild(li);
+});
+if (DATA.warning) {
+  const w = document.createElement('div');
+  w.className = 'warn'; w.textContent = DATA.warning;
+  notes.parentElement.appendChild(w);
+}
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', resize);
+
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>

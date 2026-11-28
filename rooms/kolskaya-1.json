@@ -1,0 +1,41 @@
+{
+  "id": "kolskaya-1",
+  "name": "Кладовая №1 (Кольская)",
+  "units": "mm",
+  "size": { "length": 2470, "width": 1530, "height": 2220 },
+  "ceiling": { "design": 2220 },
+  "wall_thickness": 80,
+  "door": {
+    "wall": "front",
+    "offset_from_start": 340,
+    "opening": 750,
+    "leaf": 750,
+    "clear_passage": 670,
+    "frame_element": 0,
+    "frame_depth": 40,
+    "swing": "inward",
+    "hinge": "start",
+    "note": "Исходные размеры в см: комната 247×153×222, дверь 75, зазор снизу 34, сверху 44"
+  },
+  "walls": {
+    "left":  { "length": 1530 },
+    "right": { "length": 1530 },
+    "back":  { "length": 2470 }
+  },
+  "features": [
+    { "type": "skirting", "thickness": 12, "height": 90 }
+  ],
+  "boxes": [
+    { "label": "Велосипеды",  "x": 670,  "y": 0,    "length": 1800, "width": 880, "height": 1060, "color": "silver",   "edge": "darkgray" },
+    { "label": "Полки",       "x": 70,   "y": 1130, "length": 2400, "width": 400, "height": 1800, "color": "wheat",    "edge": "sienna" },
+    { "label": "Короб труб",  "x": 2200, "y": 1350, "length": 270,  "width": 180, "height": 2220, "color": "lightcoral","edge": "darkred" }
+  ],
+  "checks": [
+    { "label": "Левая стена: 340 + 750 + 440 = 1530", "parts": [340, 750, 440], "total": 1530 }
+  ],
+  "notes": [
+    "Площадь: 2.47 × 1.53 = 3.78 м²",
+    "Высота 2220, стены 80",
+    "Дверь 750, открывается внутрь, петли слева (со стороны y=0)"
+  ]
+}
