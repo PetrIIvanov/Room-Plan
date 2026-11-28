@@ -2,6 +2,20 @@
 
 Геометрия передаётся из Python в виде JSON — никаких захардкоженных
 размеров внутри HTML.
+
+Система координат three.js: x — длина, y — высота, z — ширина. В модели
+(x — длина, y — ширина, z — высота), поэтому при передаче оси переставляются.
+
+ВАЖНО про разворот z. Если положить модель как есть (z_three = y_мод), то
+получается отображение (x, y, z) -> (x, z, y), определитель которого равен −1:
+это ОТРАЖЕНИЕ, а не поворот. Из-за него левая и правая стены менялись местами
+при любом ракурсе. Поэтому ширина переводится с разворотом:
+
+    z_three = width − y_мод
+
+Это поворот на 90° вокруг оси x плюс перенос, определитель +1: сцена
+остаётся правой, а помещение — в положительном октанте. Функция zc() ниже
+единственное место, где делается этот пересчёт.
 """
 from __future__ import annotations
 
@@ -78,9 +92,16 @@ scene.background = new THREE.Color(0xf7f8fa);
 const W = DATA.length, D = DATA.width, H = DATA.height;
 
 const camera = new THREE.PerspectiveCamera(48, view.clientWidth / view.clientHeight, 1, 200000);
-const diag = Math.sqrt(W*W + D*D + H*H);
-camera.position.set(W * 1.25, H * 1.15, D * 3.2 + diag * 0.45);
-camera.lookAt(W * 0.45, H * 0.45, D * 0.5);
+// Камера снаружи у входа (x < 0), чуть справа от оси и выше центра. При таком
+// ракурсе левая стена модели (y = width -> z = 0) видна слева на экране —
+// как при взгляде из проёма внутрь. Дистанция подобрана так, чтобы помещение
+// целиком попадало в кадр при aspect ≈ 1.55 (проверено для обеих комнат).
+const diag = Math.sqrt(W * W + D * D + H * H);
+const camDist = Math.max(4000, diag * 1.1);
+const camDir = new THREE.Vector3(-1, 0.25, -0.15).normalize();
+const camTarget = new THREE.Vector3(W * 0.45, H * 0.45, zc(D * 0.5));
+camera.position.copy(camTarget).addScaledVector(camDir, camDist);
+camera.lookAt(camTarget);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -90,18 +111,27 @@ view.appendChild(renderer.domElement);
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
-controls.target.set(W * 0.45, H * 0.45, D * 0.5);
+controls.target.copy(camTarget);
 controls.update();
 
 scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+// свет тоже в координатах three.js: основной — сверху со стороны входа,
+// заполняющий — с противоположной стороны
 const d1 = new THREE.DirectionalLight(0xffffff, 0.62);
-d1.position.set(W * 0.4, H * 2.2, D * 1.6);
+d1.position.set(-W * 0.4, H * 2.2, zc(D * 1.6));
 scene.add(d1);
 const d2 = new THREE.DirectionalLight(0xffffff, 0.3);
-d2.position.set(-W * 0.6, H * 0.8, -D * 1.4);
+d2.position.set(W * 1.4, H * 0.8, zc(-D * 0.4));
 scene.add(d2);
 
-// Оси three.js: x = длина, y = высота, z = ширина (как в модели, но y/z местами)
+// Оси three.js: x = длина, y = высота, z = ширина.
+// Модель (x, y_ширина, z_высота) -> three (x, z_высота, width − y_ширина).
+// Разворот z обязателен: без него (x,y,z)->(x,z,y) даёт определитель −1,
+// то есть отражение — и левая/правая стены меняются местами (см. докстринг).
+function zc(y) { return D - y; }
+// p — точка модели (x, y_ширина) на плоскости; возвращает (x, z) three.js
+function toScene(p) { return [p[0], zc(p[1])]; }
+
 function mat(color, opacity) {
   return new THREE.MeshLambertMaterial({
     color: new THREE.Color(color), transparent: true,
@@ -109,23 +139,25 @@ function mat(color, opacity) {
     side: THREE.DoubleSide, depthWrite: opacity === undefined || opacity >= 0.95
   });
 }
-function box(x, z, y, w, d, h, material) {
+// короб: x — длина, y — ширина (модель), z — низ по высоте
+function box(x, y, z, w, d, h, material) {
   const g = new THREE.BoxGeometry(w, h, d);
   const m = new THREE.Mesh(g, material);
-  m.position.set(x + w/2, y + h/2, z + d/2);
+  m.position.set(x + w / 2, z + h / 2, zc(y + d / 2));
   scene.add(m);
   return m;
 }
-// плоская панель в плоскости стены
+// плоская панель в плоскости стены: p1, p2 — (x, y) модели, z0..z1 — высоты
 function panel(p1, p2, z0, z1, material) {
   const g = new THREE.BufferGeometry();
+  const a = toScene(p1), b = toScene(p2);
   const v = new Float32Array([
-    p1[0], z0, p1[1],
-    p2[0], z0, p2[1],
-    p2[0], z1, p2[1],
-    p1[0], z0, p1[1],
-    p2[0], z1, p2[1],
-    p1[0], z1, p1[1],
+    a[0], z0, a[1],
+    b[0], z0, b[1],
+    b[0], z1, b[1],
+    a[0], z0, a[1],
+    b[0], z1, b[1],
+    a[0], z1, a[1],
   ]);
   g.setAttribute('position', new THREE.BufferAttribute(v, 3));
   g.computeVertexNormals();
@@ -192,7 +224,9 @@ if (DATA.pipe) {
     Math.abs(p.p2[1] - p.p1[1]) || p.thickness
   );
   const m = new THREE.Mesh(g, M.pipe);
-  m.position.set((p.p1[0] + p.p2[0]) / 2, p.height / 2, (p.p1[1] + p.p2[1]) / 2);
+  const mx = (p.p1[0] + p.p2[0]) / 2;
+  const my = (p.p1[1] + p.p2[1]) / 2;
+  m.position.set(mx, p.height / 2, zc(my));
   scene.add(m);
 }
 
@@ -310,9 +344,11 @@ def build_data(room: Room) -> dict:
     p = room.pipe
     if p:
         f = geom.frame(room, p["wall"])
+        # обе точки лежат на одной глубине (внутренняя грань + толщина трубы),
+        # поэтому в JS из них однозначно получаются длина вдоль стены и сечение
         pipe = {
             "p1": list(f.pt(0, -p["width"])),
-            "p2": list(f.pt(f.s_max, 0)),
+            "p2": list(f.pt(f.s_max, -p["width"])),
             "height": p["height"],
             "thickness": p["width"],
         }
