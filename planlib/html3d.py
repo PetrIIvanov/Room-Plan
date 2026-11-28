@@ -114,13 +114,16 @@ controls.dampingFactor = 0.07;
 controls.target.copy(camTarget);
 controls.update();
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
 // свет тоже в координатах three.js: основной — сверху со стороны входа,
-// заполняющий — с противоположной стороны
-const d1 = new THREE.DirectionalLight(0xffffff, 0.62);
+// заполняющий — с противоположной стороны.
+// Сумма (ambient + d1 + d2) не должна превышать 1.0: иначе освещённые грани
+// упираются в белый и теряют цвет — именно так «исчезала» шахматка пола
+// при взгляде сверху (было 0.72 + 0.62 + 0.30 = 1.64).
+const d1 = new THREE.DirectionalLight(0xffffff, 0.3);
 d1.position.set(-W * 0.4, H * 2.2, zc(D * 1.6));
 scene.add(d1);
-const d2 = new THREE.DirectionalLight(0xffffff, 0.3);
+const d2 = new THREE.DirectionalLight(0xffffff, 0.18);
 d2.position.set(W * 1.4, H * 0.8, zc(-D * 0.4));
 scene.add(d2);
 
@@ -192,7 +195,10 @@ for (let iy = 0; iy < ny; iy++) {
     // треугольники. Обход по рёбрам (4 пары вершин = 8 точек) даёт мусорную
     // геометрию и клетка не рисуется — нужны ровно два треугольника (6 вершин).
     const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(toScene);
-    const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
+    // MeshBasicMaterial, а не Lambert: пол не должен зависеть от освещения.
+    // С Lambert при взгляде сверху грани упирались в белый и шахматка
+    // сливалась в однородное поле.
+    const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
     const g = new THREE.BufferGeometry();
     const v = [
       q[0][0], 0, q[0][1], q[1][0], 0, q[1][1], q[2][0], 0, q[2][1],
