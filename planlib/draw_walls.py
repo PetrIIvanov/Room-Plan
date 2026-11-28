@@ -52,9 +52,9 @@ def _door(ax, room: Room, wall: str) -> None:
         ax.plot([s, s], [0, room.height], color=C.C_DOOR, lw=1.2, zorder=6)
     ax.plot([a, b], [room.height, room.height], color=C.C_DOOR, lw=1.2, zorder=6)
 
-    # элемент коробки у левого откоса (снаружи проёма)
+    # элемент коробки у дальнего откоса (снаружи проёма)
     if fe:
-        ax.add_patch(Rectangle((a - fe, 0), fe, room.height, facecolor=C.C_DOOR,
+        ax.add_patch(Rectangle((b - fe, 0), fe, room.height, facecolor=C.C_DOOR,
                                alpha=0.45, edgecolor=C.C_DOOR, lw=0.8, zorder=7))
 
     # подпись
@@ -82,7 +82,7 @@ def _door(ax, room: Room, wall: str) -> None:
 
     # элемент коробки подписываем текстом внутри проёма
     if fe:
-        ax.annotate(f"коробка {fe:g}", xy=(a - fe / 2, room.height * 0.10),
+        ax.annotate(f"коробка {fe:g}", xy=(b - fe / 2, room.height * 0.10),
                     xytext=(a + (b - a) * 0.30, room.height * 0.10),
                     fontsize=5.5, color=C.C_DOOR, ha="left", va="center",
                     zorder=9,

@@ -5,6 +5,7 @@ import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from . import common as C
+from . import door
 from . import geom
 from .model import Room
 
@@ -61,16 +62,25 @@ def _door3d(ax, room: Room) -> None:
     d = room.door
     f = geom.frame(room, d.get("wall", "front"))
     a, b = room.door_opening
-    leaf = d.get("leaf") or d["opening"]
-    sgn = -1.0 if d.get("swing", "inward") == "inward" else 1.0
+    sw = door.swing(room)
     H = room.height
+    if sw is None:
+        return
 
-    # полотно в открытом положении (условно 90°)
-    p0 = f.pt(a, 0)
-    p1 = f.pt(a, leaf * sgn)
-    _quad(ax, [(p0[0], p0[1], 0), (p1[0], p1[1], 0),
-               (p1[0], p1[1], H), (p0[0], p0[1], H)],
-          facecolors=C.C_DOOR, alpha=0.42, edgecolors="#5d3a1a", linewidths=1.2)
+    # створка в открытом положении (90°) — прямоугольник leaf × thickness
+    pts = [f.pt(s, dd) for s, dd in sw.corners(a, 90.0)]
+    _quad(ax, [(pts[0][0], pts[0][1], 0), (pts[1][0], pts[1][1], 0),
+               (pts[2][0], pts[2][1], 0), (pts[3][0], pts[3][1], 0)],
+          facecolors=C.C_DOOR, alpha=0.20, edgecolors="none")
+    _quad(ax, [(pts[0][0], pts[0][1], H), (pts[1][0], pts[1][1], H),
+               (pts[2][0], pts[2][1], H), (pts[3][0], pts[3][1], H)],
+          facecolors=C.C_DOOR, alpha=0.20, edgecolors="none")
+    for i in range(4):
+        p, q = pts[i], pts[(i + 1) % 4]
+        _quad(ax, [(p[0], p[1], 0), (q[0], q[1], 0),
+                   (q[0], q[1], H), (p[0], p[1], H)],
+              facecolors=C.C_DOOR, alpha=0.42, edgecolors="#5d3a1a",
+              linewidths=1.2)
 
     # контур проёма
     for s in (a, b):

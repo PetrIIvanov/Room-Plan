@@ -45,18 +45,21 @@ python -m venv .venv
   "door": {
     "wall": "front",              // front | back | left | right
     "offset_from_start": 50,
-    "opening": 722,
-    "leaf": 800,                  // габарит/радиус открывания
-    "clear_passage": 620,
-    "frame_element": 30,          // элемент коробки у левого откоса
+    "opening": 722,               // проём в стене (замер)
+    "leaf": 700,                  // полотно (ширина створки)
+    "leaf_thickness": 50,         // толщина створки
+    "hinge_offset": 70,           // ось петли в теле коробки, наружу от стены
+    "assembly": 800,              // коробка в сборе = петли + полотно + элемент
+    "clear_passage": 620,         // замер прохода (сверяется с leaf − hinge_offset)
+    "frame_element": 30,          // элемент коробки у дальнего откоса
     "frame_depth": 100,
-    "swing": "outward",           // outward | inward
+    "swing": "inward",            // outward | inward
     "hinge": "start"
   },
-  "walls": { "left": { "decor": true } },
+  "walls": { "right": { "decor": true } },
   "features": [
-    { "type": "socket_block", "wall": "right", "offset_from_front": 192,
-      "length": 154, "height": 74, "height_from_floor": 1762,
+    { "type": "socket_block", "wall": "left", "offset_from_front": 205,
+      "length": 151, "height": 74, "height_from_floor": 1762,
       "gap_to_ceiling": 624 },
     { "type": "pipe", "wall": "back", "height": 140, "width": 70 },
     { "type": "pipe_hole", "wall": "left", "width": 100, "height": 275,
@@ -88,6 +91,27 @@ python -m venv .venv
 Расхождение — ошибка сборки (`build.py --check-only` вернёт код 2).
 Отдельные эвристики (`planlib/checks.py`) выдают предупреждения — они попадают
 на лист «Требует сверки» в PDF и в блок предупреждений на сводной странице.
+
+### Дверь: аналитика вместо «на глаз»
+
+Створка моделируется в `planlib/door.py` как жёсткий прямоугольник
+`leaf × leaf_thickness`, вращающийся вокруг оси петли. Ось петли лежит не на
+внутренней плоскости стены, а в теле коробки — на `hinge_offset` наружу.
+Отсюда всё считается формулами:
+
+| величина | формула | кладовая №2 |
+|---|---|---|
+| заход полотна в помещение | `leaf − hinge_offset` | 700 − 70 = 630 |
+| радиус дальней кромки | `hypot(leaf, leaf_thickness)` | 701.8 |
+| дальняя точка в плоскости стены | `sqrt(radius² − hinge_offset²)` | 698.3 |
+| запас до дальнего откоса | `opening − wall_reach` | 722 − 698.3 = +23.7 |
+
+Дуга на плане — это след дальней кромки, поэтому она перестаёт заходить на
+стену ровно тогда, когда `clearance > 0`. Отрицательный запас — ошибка сборки;
+малый (< 25 мм) — предупреждение на лист «Требует сверки».
+
+`clear_passage` из замера сверяется с `leaf − hinge_offset`: расхождение до
+15 мм считается замерным шумом (предупреждение), больше — ошибкой.
 
 ## Ориентация плана
 

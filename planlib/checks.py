@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from .model import Room
+from . import door
 
 
 class CheckError(RuntimeError):
@@ -38,13 +39,30 @@ def run(room: Room, strict: bool = True) -> list[str]:
             problems.append(
                 f"{room.id}: проём двери выходит за стену: {b:.0f} > {wl:.0f} мм"
             )
-        leaf = room.door.get("leaf")
-        opening = room.door["opening"]
-        if leaf and leaf > opening:
-            warnings.append(
-                f"{room.id}: полотно {leaf} мм шире проёма {opening} мм — "
-                f"трактуется как радиус открывания, а не полотно"
-            )
+        # --- аналитика открывания: створка как прямоугольник leaf × thickness ---
+        sw = door.swing(room)
+        if sw is not None:
+            cp = room.door.get("clear_passage")
+            if cp is not None and abs(sw.passage - cp) > 1:
+                msg = (f"{room.id}: заход полотна {sw.passage:g} мм != "
+                       f"чистый проход {cp:g} мм "
+                       f"(полотно {sw.leaf:g} − петли {sw.hinge_offset:g})")
+                if abs(sw.passage - cp) <= 15:
+                    warnings.append(msg + " — расхождение замеров, требует сверки")
+                else:
+                    problems.append(msg)
+            if sw.hits_wall:
+                problems.append(
+                    f"{room.id}: створка бьёт по косяку: радиус дальней кромки "
+                    f"{sw.radius:.1f} мм, до дальнего откоса {sw.clearance:+.1f} мм"
+                )
+            elif sw.clearance < 25:
+                warnings.append(
+                    f"{room.id}: малый запас створки до дальнего откоса "
+                    f"{sw.clearance:.1f} мм (радиус {sw.radius:.1f})"
+                )
+            if sw.hinge_offset < 0:
+                problems.append(f"{room.id}: петля смещена внутрь помещения")
 
     # 3. Блок розеток не должен вылезать за стену и залезать на потолок
     sb = room.socket_block

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 
+from . import door
 from . import geom
 from .model import Room
 
@@ -157,15 +158,23 @@ DATA.walls.forEach(w => {
   });
 });
 
-// дверное полотно (открытое)
+// дверное полотно (открытое) — прямоугольник по четырём углам
 if (DATA.door) {
   const d = DATA.door;
-  panel(d.hinge, d.leaf_end, 0, H, M.door);
+  const c = d.corners;
+  const nxt = [1, 2, 3, 0];
+  for (let i = 0; i < 4; i++) {
+    panel(c[i], c[nxt[i]], 0, H, M.door);
+  }
   const eg = new THREE.BufferGeometry();
-  eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
-    d.hinge[0], 0, d.hinge[1], d.hinge[0], H, d.hinge[1],
-    d.leaf_end[0], 0, d.leaf_end[1], d.leaf_end[0], H, d.leaf_end[1],
-  ]), 3));
+  const verts = [];
+  for (let i = 0; i < 4; i++) {
+    const p = c[i], q = c[nxt[i]];
+    verts.push(p[0], 0, p[1], q[0], 0, q[1]);
+    verts.push(p[0], H, p[1], q[0], H, q[1]);
+    verts.push(p[0], 0, p[1], p[0], H, p[1]);
+  }
+  eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
   scene.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x5d3a1a })));
 }
 
@@ -271,16 +280,18 @@ def build_data(room: Room) -> dict:
                          for s1, s2 in segs if s2 - s1 >= 1],
         })
 
-    door = None
+    door_data = None
     if room.door:
         f = geom.frame(room, room.door.get("wall", "front"))
         a, _b = room.door_opening
-        leaf = room.door.get("leaf") or room.door["opening"]
-        sgn = -1.0 if room.door.get("swing", "inward") == "inward" else 1.0
-        door = {
-            "hinge": list(f.pt(a, 0)),
-            "leaf_end": list(f.pt(a, leaf * sgn)),
-        }
+        sw = door.swing(room)
+        if sw is not None:
+            pts = [list(f.pt(s, dd)) for s, dd in sw.corners(a, 90.0)]
+            door_data = {
+                "leaf": [pts[0], pts[1]],
+                "corners": pts,
+                "hinge": list(f.pt(a, sw.hinge_offset)),
+            }
 
     skirting = []
     sk = room.skirting
@@ -380,11 +391,11 @@ def build_data(room: Room) -> dict:
     ]
 
     warning = None
-    if room.door and room.door.get("leaf") and \
-            room.door["leaf"] > room.door["opening"]:
-        warning = (f"Проём {_fmt(room.door['opening'])} мм меньше габарита "
-                   f"{_fmt(room.door['leaf'])} мм — {_fmt(room.door['leaf'])} "
-                   f"показано как радиус открывания. Требует сверки с замером.")
+    sw = door.swing(room)
+    if sw is not None and sw.hits_wall:
+        warning = (f"Створка бьёт по косяку: радиус дальней кромки "
+                   f"{_fmt(round(sw.radius))} мм, до дальнего откоса "
+                   f"{_fmt(round(sw.clearance))} мм. Требует сверки с замером.")
 
     return {
         "id": room.id,
@@ -392,7 +403,7 @@ def build_data(room: Room) -> dict:
         "width": room.width,
         "height": room.height,
         "walls": walls,
-        "door": door,
+        "door": door_data,
         "skirting": skirting,
         "skirting_height": (sk["height"] if sk else 0),
         "pipe": pipe,

@@ -10,12 +10,14 @@
     "offset_from_start": 340,
     "opening": 750,
     "leaf": 750,
+    "leaf_thickness": 50,
+    "hinge_offset": 80,
     "clear_passage": 670,
     "frame_element": 0,
     "frame_depth": 40,
     "swing": "inward",
     "hinge": "start",
-    "note": "Исходные размеры в см: комната 247×153×222, дверь 75, зазор снизу 34, сверху 44"
+    "note": "Исходные размеры в см: комната 247×153×222, дверь 75, зазор снизу 34, сверху 44. Петли в теле коробки: 80 мм наружу (в архиве hinge_x = −wall_thickness)"
   },
   "walls": {
     "left":  { "length": 1530 },

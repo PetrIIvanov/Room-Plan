@@ -16,6 +16,7 @@ import math
 from matplotlib.patches import Rectangle, Arc, Circle, Polygon
 
 from . import common as C
+from . import door
 from . import geom
 from .model import Room
 
@@ -101,16 +102,23 @@ def _walls(ax, room: Room) -> None:
 
 # ------------------------------------------------------------------ дверь
 def _door(ax, room: Room) -> None:
+    """Дверь: створка рисуется прямоугольником, дуга — след её дальней кромки.
+
+    Всё положение берётся из planlib.door.Swing, поэтому «заходит ли дуга на
+    стену» проверяется арифметикой (clearance), а не на глаз по картинке.
+    """
     if not room.door:
         return
     d = room.door
     f = geom.frame(room, d.get("wall", "front"))
     t = room.wall_thickness
     a, b = room.door_opening
-    leaf = d.get("leaf") or d["opening"]
     depth = d.get("frame_depth", 0)
-    sgn = -1.0 if d.get("swing", "inward") == "inward" else 1.0
+    sw = door.swing(room)
+    if sw is None:
+        return
 
+    # откосы в теле стены
     if depth:
         dd = min(depth, t)
         for s in (a, b):
@@ -118,35 +126,49 @@ def _door(ax, room: Room) -> None:
         _line(ax, f.pt(a, dd), f.pt(b, dd), color=C.C_DOOR, lw=0.8,
               linestyle=(0, (2, 2)), zorder=5)
 
+    # элемент коробки — в остатке проёма у дальнего откоса
     fe = d.get("frame_element", 0)
     if fe:
-        _poly(ax, f.rect(a - fe, a, 0, t), facecolor=C.C_DOOR, alpha=0.5,
+        _poly(ax, f.rect(b - fe, b, 0, t), facecolor=C.C_DOOR, alpha=0.5,
               edgecolor=C.C_DOOR, lw=0.8, zorder=7)
 
-    hinge = S(f.pt(a, 0))
+    # закрытая створка — тонким пунктиром
+    closed = [f.pt(s, dd) for s, dd in sw.corners(a, 0.0)]
+    _poly(ax, closed, facecolor=C.C_DOOR, alpha=0.10,
+          edgecolor=C.C_DOOR, lw=0.8, linestyle=(0, (3, 2)), zorder=6)
+
+    # открытая створка — прямоугольник leaf × thickness
+    opened = [f.pt(s, dd) for s, dd in sw.corners(a, 90.0)]
+    _poly(ax, opened, facecolor=C.C_DOOR, alpha=0.45,
+          edgecolor=C.C_DOOR, lw=1.2, zorder=7)
+
+    # ось петли — в теле коробки
+    hinge = S(f.pt(a, sw.hinge_offset))
     ax.add_patch(Circle(hinge, 16, facecolor="#d62728", edgecolor="white",
                         lw=0.8, zorder=9))
 
-    # угол направления на листе
-    def ang(vec):
-        return _ang(vec)
-
-    a1, a2 = sorted((ang(f.t), ang((f.n[0] * sgn, f.n[1] * sgn))))
+    # дуга — след дальней кромки створки (радиус = полотно)
+    a1, a2 = sorted((_ang(f.t), _ang((f.n[0] * sw.sign, f.n[1] * sw.sign))))
     if a2 - a1 > 180:
         a1, a2 = a2, a1 + 360
-    ax.add_patch(Arc(hinge, 2 * leaf, 2 * leaf, theta1=a1, theta2=a2,
-                     edgecolor=C.C_DOOR, lw=1.3, linestyle=(0, (5, 3)), zorder=6))
+    ax.add_patch(Arc(hinge, 2 * sw.leaf, 2 * sw.leaf, theta1=a1, theta2=a2,
+                     edgecolor=C.C_DOOR, lw=1.3, linestyle=(0, (5, 3)),
+                     zorder=6))
 
-    _line(ax, f.pt(a, 0), f.pt(a, leaf * sgn), color=C.C_DOOR, lw=2.2,
-          alpha=0.5, zorder=6)
-
-    cp = d.get("clear_passage")
-    if cp:
-        s0 = a + (d["opening"] - cp) / 2
-        ax.annotate("", xy=S(f.pt(s0, 0)), xytext=S(f.pt(s0 + cp, 0)),
+    # заход полотна в помещение: от плоскости стены до дальней кромки
+    if sw.passage > 1:
+        s_mid = a + sw.thickness / 2
+        p_wall = S(f.pt(s_mid, 0))
+        p_deep = S(f.pt(s_mid, sw.sign * sw.passage))
+        ax.annotate("", xy=p_wall, xytext=p_deep,
                     arrowprops=dict(arrowstyle="<|-|>", lw=0.9, color="#1f77b4",
                                     shrinkA=0, shrinkB=0, mutation_scale=6),
                     zorder=8)
+        mid = ((p_wall[0] + p_deep[0]) / 2, (p_wall[1] + p_deep[1]) / 2)
+        ax.text(*mid, f"{sw.passage:g}", fontsize=6, color="#1f77b4",
+                ha="center", va="center", zorder=12,
+                bbox=dict(boxstyle="round,pad=0.15", facecolor="white",
+                          edgecolor="none", alpha=0.85))
 
 
 # --------------------------------------------------------------- объекты
@@ -371,13 +393,13 @@ def extent(room: Room) -> tuple[float, float, float, float]:
         pts.append(S(p))
 
     if room.door:
-        d = room.door
-        f = geom.frame(room, d.get("wall", "front"))
+        sw = door.swing(room)
+        f = geom.frame(room, room.door.get("wall", "front"))
         a, _ = room.door_opening
-        leaf = d.get("leaf") or d["opening"]
-        sgn = -1.0 if d.get("swing", "inward") == "inward" else 1.0
-        for pt in (f.pt(a, 0), f.pt(a + leaf, 0), f.pt(a, leaf * sgn)):
-            pts.append(S(pt))
+        if sw is not None:
+            for ang in (0.0, 45.0, 90.0):
+                for s, dd in sw.corners(a, ang):
+                    pts.append(S(f.pt(s, dd)))
 
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]

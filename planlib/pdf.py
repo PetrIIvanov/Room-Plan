@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
 from . import common as C
+from . import door
 from . import draw2d, draw_walls, draw3d
 from .model import Room
 
@@ -128,10 +129,20 @@ def _notes_page(pdf, room: Room, warnings: list[str], page_no: int, total: int) 
     ]
     if room.door:
         d = room.door
+        sw = door.swing(room)
         rows += [
             ("Дверной проём", f"{d['opening']:g} мм"),
+            ("Полотно / толщина",
+             f"{sw.leaf:g} / {sw.thickness:g} мм" if sw else "—"),
             ("Чистый проход", f"{d.get('clear_passage', 0):g} мм"),
         ]
+        if sw:
+            rows += [
+                ("Ось петли",
+                 f"{sw.hinge_offset:g} мм в тело коробки"),
+                ("Радиус открывания",
+                 f"{sw.radius:.0f} мм (запас {sw.clearance:+.0f} мм)"),
+            ]
         fe = d.get("frame_element", 0)
         fd = d.get("frame_depth", 0)
         if fe or fd:
