@@ -309,9 +309,10 @@ def build_data(room: Room) -> dict:
     holes = []
     for h in room.feature("pipe_hole"):
         f = geom.frame(room, h["wall"])
+        s1, s2 = f.hole_span(h["width"])
         holes.append({
-            "p1": list(f.pt(f.s_max - h["width"], 0)),
-            "p2": list(f.pt(f.s_max, 0)),
+            "p1": list(f.pt(s1, 0)),
+            "p2": list(f.pt(s2, 0)),
             "height": h["height"],
         })
 
@@ -319,7 +320,7 @@ def build_data(room: Room) -> dict:
     sb = room.socket_block
     if sb:
         f = geom.frame(room, sb["wall"])
-        s1 = sb["offset_from_front"]
+        s1 = f.s_for_x(sb["offset_from_front"])
         socket = {
             "p1": list(f.pt(s1, 0)),
             "p2": list(f.pt(s1 + sb["length"], 0)),

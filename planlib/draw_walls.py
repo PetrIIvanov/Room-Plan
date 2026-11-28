@@ -113,7 +113,9 @@ def _socket_block(ax, room: Room, wall: str) -> None:
     if not sb or sb.get("wall") != wall:
         return
     f = geom.frame(room, sb["wall"])
-    s1 = sb["offset_from_front"]
+    # offset_from_front отсчитывается от фронтальной стены, а s=0 у боковых
+    # стен — на левом крае развёртки, поэтому переводим через координату x
+    s1 = f.s_for_x(sb["offset_from_front"])
     s2 = s1 + sb["length"]
     z0 = sb["height_from_floor"]
     z1 = z0 + sb["height"]
@@ -157,9 +159,9 @@ def _holes(ax, room: Room, wall: str) -> None:
             continue
         f = geom.frame(room, wall)
         w, hh = h["width"], h["height"]
-        s2 = f.s_max
-        s1 = s2 - w
-        ax.add_patch(Rectangle((s1, 0), w, hh, facecolor="#ffffff",
+        # отверстие примыкает к дальнему углу — позиция задаётся смыслом
+        s1, s2 = f.hole_span(w)
+        ax.add_patch(Rectangle((s1, 0), s2 - s1, hh, facecolor="#ffffff",
                                edgecolor="#2c3e50", lw=1.4, zorder=8,
                                hatch="////"))
         # подпись — слева от отверстия, выше его
@@ -176,26 +178,27 @@ def _boxes(ax, room: Room, wall: str) -> None:
     """Проекции коробов/мебели на стену — только для примыкающих к ней."""
     L, W = room.length, room.width
     eps = 60.0
+    f = geom.frame(room, wall)
     for b in room.boxes:
         x1, x2 = b["x"], b["x"] + b["length"]
         y1, y2 = b["y"], b["y"] + b["width"]
 
         if wall == "left":
-            if abs(y1) > eps:
-                continue
-            s1, s2 = x1, x2
-        elif wall == "right":
             if abs(W - y2) > eps:
                 continue
-            s1, s2 = x1, x2
+            s1, s2 = f.span_x(x1, x2)
+        elif wall == "right":
+            if abs(y1) > eps:
+                continue
+            s1, s2 = f.span_x(x1, x2)
         elif wall == "front":
             if abs(x1) > eps:
                 continue
-            s1, s2 = y1, y2
+            s1, s2 = f.span_y(y1, y2)
         else:  # back
             if abs(L - x2) > eps:
                 continue
-            s1, s2 = y1, y2
+            s1, s2 = f.span_y(y1, y2)
 
         if s2 - s1 < 1:
             continue

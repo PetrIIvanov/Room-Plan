@@ -117,7 +117,7 @@ def _features3d(ax, room: Room) -> None:
     sb = room.socket_block
     if sb:
         f = geom.frame(room, sb["wall"])
-        s1 = sb["offset_from_front"]
+        s1 = f.s_for_x(sb["offset_from_front"])
         s2 = s1 + sb["length"]
         z0, z1 = sb["height_from_floor"], sb["height_from_floor"] + sb["height"]
         p1 = f.pt(s1, 0)
@@ -130,8 +130,7 @@ def _features3d(ax, room: Room) -> None:
     for h in room.feature("pipe_hole"):
         f = geom.frame(room, h["wall"])
         w, hh = h["width"], h["height"]
-        s2 = f.s_max
-        s1 = s2 - w
+        s1, s2 = f.hole_span(w)
         p1 = f.pt(s1, 0)
         p2 = f.pt(s2, 0)
         _quad(ax, [(p1[0], p1[1], 0), (p2[0], p2[1], 0),
@@ -166,7 +165,7 @@ def _labels(ax, room: Room) -> None:
     sb = room.socket_block
     if sb:
         f = geom.frame(room, sb["wall"])
-        s1 = sb["offset_from_front"]
+        s1 = f.s_for_x(sb["offset_from_front"])
         m = f.pt(s1 + sb["length"] / 2, 0)
         ax.text(m[0], m[1], sb["height_from_floor"] + sb["height"] + 70,
                 "розетки", fontsize=7, color="#8a6d0b", ha="center",

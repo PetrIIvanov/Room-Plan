@@ -131,11 +131,18 @@ def _notes_page(pdf, room: Room, warnings: list[str], page_no: int, total: int) 
         rows += [
             ("Дверной проём", f"{d['opening']:g} мм"),
             ("Чистый проход", f"{d.get('clear_passage', 0):g} мм"),
-            ("Коробка", f"элемент {d.get('frame_element', 0):g} мм, "
-                        f"глубина {d.get('frame_depth', 0):g} мм"),
-            ("Открывание",
-             "наружу" if d.get("swing") == "outward" else "внутрь"),
         ]
+        fe = d.get("frame_element", 0)
+        fd = d.get("frame_depth", 0)
+        if fe or fd:
+            parts = []
+            if fe:
+                parts.append(f"элемент {fe:g} мм")
+            if fd:
+                parts.append(f"глубина {fd:g} мм")
+            rows.append(("Коробка", ", ".join(parts)))
+        rows.append(("Открывание",
+                     "наружу" if d.get("swing") == "outward" else "внутрь"))
     sb = room.socket_block
     if sb:
         rows.append(("Блок розеток",

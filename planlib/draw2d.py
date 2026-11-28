@@ -31,13 +31,17 @@ def _set_room(room: Room) -> None:
 def S(p) -> tuple[float, float]:
     """Координаты помещения -> координаты листа.
 
-    vertical   — вид от входа: вход снизу, левая стена слева (экран);
-    horizontal — тот же вид, повёрнутый на 90° по часовой стрелке (печать A4):
-                 вход слева, левая стена сверху. Зеркалирования нет.
+    Соглашение: «стоишь в проёме и смотришь внутрь» (вдоль +x). Тогда
+    справа у входящего — y = 0, слева — y = width.
+
+    vertical   — вход снизу, левая стена слева: x_листа = width - y, y_листа = x;
+    horizontal — тот же вид, повёрнутый на 90° по часовой (печать A4):
+                 вход слева, левая стена сверху: x_листа = x, y_листа = y.
+    Зеркалирования нет ни в одной раскладке.
     """
     if _ORIENT == "horizontal":
-        return (p[0], _W[0] - p[1])
-    return (p[1], p[0])
+        return (p[0], p[1])
+    return (_W[0] - p[1], p[0])
 
 
 def _ang(vec) -> float:
@@ -187,14 +191,15 @@ def _features(ax, room: Room) -> None:
     for h in room.feature("pipe_hole"):
         f = geom.frame(room, h["wall"])
         w = h["width"]
-        # отверстие прорублено в теле стены: от внутренней грани до наружной
-        _poly(ax, f.rect(f.s_max - w, f.s_max, 0, t), facecolor=C.C_HOLE,
+        # отверстие прорублено в теле стены у дальнего угла
+        s1, s2 = f.hole_span(w)
+        _poly(ax, f.rect(s1, s2, 0, t), facecolor=C.C_HOLE,
               alpha=0.6, edgecolor="#2c3e50", lw=1.0, hatch="////", zorder=8)
 
     sb = room.socket_block
     if sb:
         f = geom.frame(room, sb["wall"])
-        s1 = sb["offset_from_front"]
+        s1 = f.s_for_x(sb["offset_from_front"])
         s2 = s1 + sb["length"]
         _line(ax, f.pt(s1, 0), f.pt(s2, 0), color=C.C_SOCKET, lw=7,
               solid_capstyle="butt", zorder=8)
@@ -263,7 +268,8 @@ def _dim_plan(room: Room) -> dict:
 
     # цепочка блока розеток
     if sb:
-        s1 = sb["offset_from_front"]
+        f = geom.frame(room, sb_wall)
+        s1 = f.s_for_x(sb["offset_from_front"])
         s2 = s1 + sb["length"]
         plan.setdefault(sb_wall, []).append(
             ([s1, s2 - s1, room.wall_length(sb_wall) - s2], lvl_obj))
@@ -282,7 +288,7 @@ def _dimensions(ax, room: Room) -> None:
     sb = room.socket_block
     if sb:
         f = geom.frame(room, sb["wall"])
-        s1 = sb["offset_from_front"]
+        s1 = f.s_for_x(sb["offset_from_front"])
         mx, my = S(f.pt(s1 + sb["length"] / 2, 0))
         cx, cy = S((room.length / 2, room.width / 2))
         tx = mx + (cx - mx) * 0.42
@@ -333,8 +339,10 @@ def _dimensions(ax, room: Room) -> None:
     for h in room.feature("pipe_hole"):
         f = geom.frame(room, h["wall"])
         w = h["width"]
-        anchor = S(f.pt(f.s_max - w / 2, -t * 0.5))
-        tx, ty = S(f.pt(f.s_max - w / 2 - 320, -t - 260))
+        s1, s2 = f.hole_span(w)
+        sc = (s1 + s2) / 2
+        anchor = S(f.pt(sc, -t * 0.5))
+        tx, ty = S(f.pt(sc - 320, -t - 260))
         ax.annotate(
             f"отверстие\n{w:g}×{h['height']:g}",
             xy=anchor, xytext=(tx, ty),
