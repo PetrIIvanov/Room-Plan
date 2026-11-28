@@ -56,7 +56,7 @@
   </div>
 </div>
 <script>
-const DATA = {"id": "kolskaya-1", "length": 2470.0, "width": 1530.0, "height": 2220.0, "walls": [{"wall": "front", "segments": [[[0.0, 0.0], [0.0, 340.0]], [[0.0, 1090.0], [0.0, 1530.0]]]}, {"wall": "back", "segments": [[[2470.0, 1530.0], [2470.0, 0.0]]]}, {"wall": "left", "segments": [[[0.0, 1530.0], [2470.0, 1530.0]]]}, {"wall": "right", "segments": [[[2470.0, 0.0], [0.0, 0.0]]]}], "door": {"leaf": [[-80.0, 340.0], [670.0, 340.00000000000006]], "corners": [[-80.0, 340.0], [670.0, 340.00000000000006], [670.0, 390.00000000000006], [-80.0, 390.0]], "hinge": [-80.0, 340.0]}, "skirting": [[[0.0, 0.0], [0.0, 340.0]], [[0.0, 1090.0], [0.0, 1530.0]], [[2470.0, 1530.0], [2470.0, 0.0]], [[0.0, 1530.0], [2470.0, 1530.0]], [[2470.0, 0.0], [0.0, 0.0]]], "skirting_height": 90, "pipe": null, "holes": [], "socket": null, "decor": [], "boxes": [{"x": 670, "y": 0, "length": 1800, "width": 880, "height": 1060, "color": "#a8a8a8"}, {"x": 70, "y": 1130, "length": 2400, "width": 400, "height": 1800, "color": "#a8a8a8"}, {"x": 2200, "y": 1350, "length": 270, "width": 180, "height": 2220, "color": "#a8a8a8"}], "spec": [["Длина", "2470 мм"], ["Ширина", "1530 мм"], ["Высота", "2220 мм"], ["Площадь", "3,78 м²"], ["Объём", "8,39 м³"], ["Стены", "80 мм"], ["Проём", "750 мм"], ["Проход", "670 мм"], ["Открывание", "внутрь"]], "legend": [["#c9d8e8", "Стены"], ["#8b5a2b", "Дверь"], ["#bdbdbd", "Плинтус"], ["#c0392b", "Труба"], ["#2c3e50", "Отверстия под трубу"], ["#e0b020", "Блок розеток"], ["#c8a2c8", "Декор (навеска запрещена)"]], "notes": ["Площадь: 2.47 × 1.53 = 3.78 м²", "Высота 2220, стены 80", "Дверь 750, открывается внутрь, петли справа (со стороны y=0)"], "warning": null};
+const DATA = {"id": "kolskaya-1", "length": 2470.0, "width": 1530.0, "height": 2220.0, "walls": [{"wall": "front", "segments": [[[0.0, 0.0], [0.0, 340.0]], [[0.0, 1090.0], [0.0, 1530.0]]]}, {"wall": "back", "segments": [[[2470.0, 1530.0], [2470.0, 0.0]]]}, {"wall": "left", "segments": [[[0.0, 1530.0], [2470.0, 1530.0]]]}, {"wall": "right", "segments": [[[2470.0, 0.0], [0.0, 0.0]]]}], "door": {"leaf": [[-80.0, 340.0], [670.0, 340.00000000000006]], "corners": [[-80.0, 340.0], [670.0, 340.00000000000006], [670.0, 390.00000000000006], [-80.0, 390.0]], "hinge": [-80.0, 340.0]}, "skirting": [], "skirting_height": 0, "pipe": null, "holes": [], "socket": null, "decor": [], "boxes": [{"x": 670, "y": 0, "length": 1800, "width": 880, "height": 1060, "color": "#a8a8a8"}, {"x": 70, "y": 1130, "length": 2400, "width": 400, "height": 1800, "color": "#a8a8a8"}, {"x": 2200, "y": 1350, "length": 270, "width": 180, "height": 2220, "color": "#a8a8a8"}], "spec": [["Длина", "2470 мм"], ["Ширина", "1530 мм"], ["Высота", "2220 мм"], ["Площадь", "3,78 м²"], ["Объём", "8,39 м³"], ["Стены", "80 мм"], ["Проём", "750 мм"], ["Проход", "670 мм"], ["Открывание", "внутрь"]], "legend": [["#c9d8e8", "Стены"], ["#8b5a2b", "Дверь"], ["#bdbdbd", "Плинтус"], ["#c0392b", "Труба"], ["#2c3e50", "Отверстия под трубу"], ["#e0b020", "Блок розеток"], ["#c8a2c8", "Декор (навеска запрещена)"]], "notes": ["Площадь: 2.47 × 1.53 = 3.78 м²", "Высота 2220, стены 80", "Дверь 750, открывается внутрь, петли справа (со стороны y=0)"], "warning": null};
 
 const view = document.getElementById('view');
 const scene = new THREE.Scene();
@@ -140,7 +140,6 @@ function panel(p1, p2, z0, z1, material) {
 }
 
 const M = {
-  floor:   mat(0xdadde1, 0.85),
   ceiling: mat(0xffffff, 0.16),
   wall:    mat(0xc9d8e8, 0.22),
   door:    mat(0x8b5a2b, 0.45),
@@ -152,8 +151,30 @@ const M = {
   box:     mat(0xa8a8a8, 0.4),
 };
 
-// пол и потолок
-box(0, 0, -1, W, D, 1, M.floor);
+// пол: шахматка 500×500 — даёт масштаб и привязку к полу.
+// Клетки неполного размера по краям обрезаются по габариту помещения.
+const TILE = 500;
+const FLOOR_A = 0xe9ecef, FLOOR_B = 0xbfc6cf;
+const nxt2 = [1, 2, 3, 0];
+const ny = Math.ceil(D / TILE), nx = Math.ceil(W / TILE);
+for (let iy = 0; iy < ny; iy++) {
+  for (let ix = 0; ix < nx; ix++) {
+    const x0 = ix * TILE, y0 = iy * TILE;
+    const x1 = Math.min(x0 + TILE, W), y1 = Math.min(y0 + TILE, D);
+    const col = ((ix + iy) & 1) ? FLOOR_B : FLOOR_A;
+    const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
+    const g = new THREE.BufferGeometry();
+    const v = [];
+    for (let k = 0; k < 4; k++) {
+      const a = toScene(q[k]), b = toScene(q[nxt2[k]]);
+      v.push(a[0], 0, a[1], b[0], 0, b[1]);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, m));
+  }
+}
 box(0, 0, H, W, D, 1, M.ceiling);
 
 // стены (с учётом проёма)
@@ -174,7 +195,9 @@ if (DATA.door) {
   const eg = new THREE.BufferGeometry();
   const verts = [];
   for (let i = 0; i < 4; i++) {
-    const p = c[i], q = c[nxt[i]];
+    // рёбра обязаны идти через toScene(), как и панели: иначе контур
+    // строится по «сырому» y и уезжает от заливки (артефакт «лишних рёбер»)
+    const p = toScene(c[i]), q = toScene(c[nxt[i]]);
     verts.push(p[0], 0, p[1], q[0], 0, q[1]);
     verts.push(p[0], H, p[1], q[0], H, q[1]);
     verts.push(p[0], 0, p[1], p[0], H, p[1]);

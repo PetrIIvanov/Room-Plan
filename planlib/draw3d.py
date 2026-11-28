@@ -29,13 +29,33 @@ def _box(ax, x, y, z, dx, dy, dz, face, edge, alpha=0.55, lw=1.0):
                                          linewidths=lw))
 
 
+def _floor_tiles(ax, room: Room, tile: float = 500.0) -> None:
+    """Пол шахматкой — даёт масштаб и привязку к полу.
+
+    Клетки считаются из габарита, неполные по краям обрезаются. Тона близкие,
+    чтобы не спорить с содержимым помещения.
+    """
+    L, W = room.length, room.width
+    cA, cB = "#e9ecef", "#bfc6cf"
+    ny = int(np.ceil(W / tile))
+    nx = int(np.ceil(L / tile))
+    faces, colors = [], []
+    for iy in range(ny):
+        for ix in range(nx):
+            x0, y0 = ix * tile, iy * tile
+            x1, y1 = min(x0 + tile, L), min(y0 + tile, W)
+            faces.append([(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)])
+            colors.append(cB if (ix + iy) % 2 else cA)
+    ax.add_collection3d(Poly3DCollection(faces, facecolors=colors,
+                                         alpha=1.0, edgecolors="none"))
+
+
 def _wall_planes(ax, room: Room) -> None:
     t = room.wall_thickness
     L, W, H = room.length, room.width, room.height
 
     # пол и потолок
-    _quad(ax, [(0, 0, 0), (L, 0, 0), (L, W, 0), (0, W, 0)],
-          facecolors="#d9d9d9", alpha=0.55, edgecolors="#333", linewidths=1)
+    _floor_tiles(ax, room)
     _quad(ax, [(0, 0, H), (L, 0, H), (L, W, H), (0, W, H)],
           facecolors="#ffffff", alpha=0.12, edgecolors="#333", linewidths=1)
 

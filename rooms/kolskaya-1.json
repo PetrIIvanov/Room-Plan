@@ -24,9 +24,7 @@
     "right": { "length": 1530 },
     "back":  { "length": 2470 }
   },
-  "features": [
-    { "type": "skirting", "thickness": 12, "height": 90 }
-  ],
+  "features": [],
   "boxes": [
     { "label": "Велосипеды",  "x": 670,  "y": 0,    "length": 1800, "width": 880, "height": 1060, "color": "silver",   "edge": "darkgray" },
     { "label": "Полки",       "x": 70,   "y": 1130, "length": 2400, "width": 400, "height": 1800, "color": "wheat",    "edge": "sienna" },

@@ -167,7 +167,6 @@ function panel(p1, p2, z0, z1, material) {
 }
 
 const M = {
-  floor:   mat(0xdadde1, 0.85),
   ceiling: mat(0xffffff, 0.16),
   wall:    mat(0xc9d8e8, 0.22),
   door:    mat(0x8b5a2b, 0.45),
@@ -179,8 +178,30 @@ const M = {
   box:     mat(0xa8a8a8, 0.4),
 };
 
-// пол и потолок
-box(0, 0, -1, W, D, 1, M.floor);
+// пол: шахматка 500×500 — даёт масштаб и привязку к полу.
+// Клетки неполного размера по краям обрезаются по габариту помещения.
+const TILE = 500;
+const FLOOR_A = 0xe9ecef, FLOOR_B = 0xbfc6cf;
+const nxt2 = [1, 2, 3, 0];
+const ny = Math.ceil(D / TILE), nx = Math.ceil(W / TILE);
+for (let iy = 0; iy < ny; iy++) {
+  for (let ix = 0; ix < nx; ix++) {
+    const x0 = ix * TILE, y0 = iy * TILE;
+    const x1 = Math.min(x0 + TILE, W), y1 = Math.min(y0 + TILE, D);
+    const col = ((ix + iy) & 1) ? FLOOR_B : FLOOR_A;
+    const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const m = new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide });
+    const g = new THREE.BufferGeometry();
+    const v = [];
+    for (let k = 0; k < 4; k++) {
+      const a = toScene(q[k]), b = toScene(q[nxt2[k]]);
+      v.push(a[0], 0, a[1], b[0], 0, b[1]);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, m));
+  }
+}
 box(0, 0, H, W, D, 1, M.ceiling);
 
 // стены (с учётом проёма)
@@ -201,7 +222,9 @@ if (DATA.door) {
   const eg = new THREE.BufferGeometry();
   const verts = [];
   for (let i = 0; i < 4; i++) {
-    const p = c[i], q = c[nxt[i]];
+    // рёбра обязаны идти через toScene(), как и панели: иначе контур
+    // строится по «сырому» y и уезжает от заливки (артефакт «лишних рёбер»)
+    const p = toScene(c[i]), q = toScene(c[nxt[i]]);
     verts.push(p[0], 0, p[1], q[0], 0, q[1]);
     verts.push(p[0], H, p[1], q[0], H, q[1]);
     verts.push(p[0], 0, p[1], p[0], H, p[1]);
